@@ -35,15 +35,22 @@ class StoreAgent(CellAgent):
         # We can simply pass here, as position is now managed by the Grid/Cell.
         pass
 
-    def estimate_market_share(self, new_position=None):
-        position = new_position if new_position else self.cell
-        nearby_consumers = position.get_neighborhood(radius=8).agents
+    def rival_scores(self):
+        """For each consumer, the scores of all other stores."""
+        rivals = [s for s in self.model.agents_by_type[StoreAgent] if s is not self]
+        return {
+            consumer: [consumer.score(store) for store in rivals]
+            for consumer in self.model.agents_by_type[ConsumerAgent]
+        }
 
-        # Filter nearby agents to include only ConsumerAgents.
-        nearby_consumers = [
-            agent for agent in nearby_consumers if isinstance(agent, ConsumerAgent)
-        ]
-        market_share = len(nearby_consumers)
+    def estimate_market_share(self, new_position=None, rival_scores=None):
+        """Count the consumers who would choose this store at the given cell."""
+        market_share = 0
+        for consumer, scores in (rival_scores or self.rival_scores()).items():
+            score = consumer.score(self, new_position)
+            if score <= min(scores, default=score):
+                # Stores with the same score share the consumer
+                market_share += 1 / (1 + scores.count(score))
         return market_share
 
     def estimate_revenue(self, new_price=None):
@@ -57,11 +64,12 @@ class StoreAgent(CellAgent):
         if not self.can_move:
             return
 
+        rival_scores = self.rival_scores()
         best_position = self.cell
-        best_market_share = self.estimate_market_share()
+        best_market_share = self.estimate_market_share(self.cell, rival_scores)
 
         for neighbor in self.cell.neighborhood:
-            potential_market_share = self.estimate_market_share(new_position=neighbor)
+            potential_market_share = self.estimate_market_share(neighbor, rival_scores)
             if potential_market_share >= best_market_share:
                 best_market_share = potential_market_share
                 best_position = neighbor
@@ -192,6 +200,16 @@ class ConsumerAgent(CellAgent):
         # We can simply pass here, as position is now managed by the Grid/Cell.
         pass
 
+    def score(self, store, cell=None):
+        """Score a store, optionally as if it was at another cell. Lower is better."""
+        if self.preference == "price":
+            return store.price
+        distance = self.euclidean_distance(
+            self.cell.coordinate, (cell or store.cell).coordinate
+        )
+        # By default, both proximity and price count
+        return distance if self.preference == "proximity" else store.price + distance
+
     def determine_preferred_store(self):
         stores = self.model.agents_by_type[StoreAgent]
 
@@ -202,17 +220,7 @@ class ConsumerAgent(CellAgent):
         min_score = float("inf")
 
         for store in stores:
-            # Calculate score based on consumer preference
-            if self.preference == "proximity":
-                score = self.euclidean_distance(
-                    self.cell.coordinate, store.cell.coordinate
-                )
-            elif self.preference == "price":
-                score = store.price
-            else:  # Default case includes both proximity and price
-                score = store.price + self.euclidean_distance(
-                    self.cell.coordinate, store.cell.coordinate
-                )
+            score = self.score(store)
 
             # Update the list of best stores if a new minimum score is found
             if score < min_score:

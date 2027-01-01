@@ -110,6 +110,20 @@ def test_hotelling_store_reporters():
     assert data.filter(regex="^Store_").iloc[0].to_dict() == expected
 
 
+@pytest.mark.parametrize("environment_type", ["line", "grid"])
+def test_hotelling_two_stores_end_up_side_by_side(environment_type):
+    """Hotelling's law: two stores that compete for customers end up close together."""
+    hotelling = importlib.import_module("examples.hotelling_law.hotelling_law.model")
+    model = hotelling.HotellingModel(
+        n_stores=2, environment_type=environment_type, mobility_rate=100, rng=42
+    )
+    first, second = model.agents_by_type[hotelling.StoreAgent]
+    assert second.cell not in first.cell.get_neighborhood(radius=5)
+
+    model.run_for(60)
+    assert second.cell in first.cell.get_neighborhood(radius=2, include_center=True)
+
+
 def test_caching_and_replay_stops_when_everyone_is_happy():
     """The run should end in the first step in which all agents are happy."""
     schelling = importlib.import_module("examples.caching_and_replay.model")
