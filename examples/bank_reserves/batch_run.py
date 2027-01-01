@@ -16,6 +16,7 @@ import itertools
 from typing import Any
 
 import pandas as pd
+import pyarrow as pa
 from bank_reserves.model import BankReservesModel
 from mesa.experimental.scenarios import RunConfiguration, Scenario, run_scenarios
 
@@ -39,8 +40,9 @@ class BankReservesRunConfig(RunConfiguration):
     def instantiate_model(self, scenario: Scenario) -> BankReservesModel:
         return BankReservesModel(rng=scenario.rng, **dict(scenario))
 
-    def extract_output(self, model: BankReservesModel) -> dict[str, pd.DataFrame]:
-        return {"model_vars": model.datacollector.get_model_vars_dataframe()}
+    def extract_output(self, model: BankReservesModel) -> dict[str, pa.Table]:
+        df = model.datacollector.get_model_vars_dataframe()
+        return {"model_vars": pa.Table.from_pandas(df, preserve_index=False)}
 
 
 def run_batch(

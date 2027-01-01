@@ -1,4 +1,6 @@
-mesa[viz]>=4.0.0a1
+# Batch runs need Arrow tables, which came after Mesa 4.0.0a3.
+mesa[viz] @ git+https://github.com/mesa/mesa@main
 networkx
 numpy
 pandas
+pyarrow

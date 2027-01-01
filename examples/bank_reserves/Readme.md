@@ -36,7 +36,7 @@ The **People** slider sets the initial population (25 by default). Several peopl
 
 ## Batch Run
 
-To run the model as a batch run to collect data on multiple combinations of model parameters, run `batch_run.py` in this directory (requires `mesa>=4.0.0a1`):
+To run the model as a batch run to collect data on multiple combinations of model parameters, run `batch_run.py` in this directory (requires a newer Mesa than 4.0.0a3):
 
 ```bash
 python batch_run.py
