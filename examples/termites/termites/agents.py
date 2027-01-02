@@ -55,8 +55,9 @@ class Termite(CellAgent):
             return True
         else:
             empty_neighbors = [c for c in self.cell.neighborhood if c.is_empty]
-            if empty_neighbors:
-                self.cell = self.model.random.choice(empty_neighbors)
+            if not empty_neighbors:
+                return True  # Boxed in, so keep the chip until the next step
+            self.cell = self.model.random.choice(empty_neighbors)
             return False
 
     def get_away(self):
@@ -82,12 +83,17 @@ class Termite(CellAgent):
         2. Find a new pile (a cell with a wood chip) if carrying a chip.
         3. Put down the chip if a suitable location is found.
         """
-        if not self.has_woodchip:
+        chips = self.model.grid.woodcell
+        if not self.has_woodchip and chips.any():
             while not self.search_for_chip():
                 pass
+
+        if not self.has_woodchip or not chips.any():
+            return  # The other chips are all carried, so wait for one or for a pile
 
         while not self.find_new_pile():
             pass
 
-        while not self.put_down_chip():
-            pass
+        for _ in range(10_000):  # Others can close off all places without a chip
+            if self.put_down_chip():
+                break
